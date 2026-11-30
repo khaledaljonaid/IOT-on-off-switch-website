@@ -60,6 +60,7 @@ void OnDataRecv(const esp_now_recv_info_t *recv_info, const uint8_t *incomingDat
 
 void setup() {
   Serial.begin(115200);
+  delay(1000);
   
   pinMode(ledPin, OUTPUT);
   pinMode(blinkPin, OUTPUT);
@@ -72,6 +73,15 @@ void setup() {
   
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
+
+  // Print Receiver MAC Address formatted for Phone QR Code generator
+  Serial.println("\n==========================================");
+  Serial.print("RECEIVER MAC ADDRESS: ");
+  Serial.println(WiFi.macAddress());
+  Serial.print("Copy this EXACT payload into your phone QR App:\n{\"mac\": \"");
+  Serial.print(WiFi.macAddress());
+  Serial.println("\"}");
+  Serial.println("==========================================\n");
 
   esp_wifi_set_promiscuous(true);
   esp_wifi_set_channel(currentChannel, WIFI_SECOND_CHAN_NONE); 
