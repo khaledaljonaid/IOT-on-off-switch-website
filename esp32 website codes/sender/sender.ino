@@ -9,7 +9,6 @@
 #include <ArduinoJson.h>
 #include "UTF8_Persian_Arabic_Reshaper.h"
 
-// Libraries required for the Captive Portal
 #include <DNSServer.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
@@ -27,16 +26,16 @@ WiFiClient espClient;
 PubSubClient client(espClient);
 Preferences preferences;
 
-// Captive Portal Setup
 DNSServer dnsServer;
 AsyncWebServer server(80);
 bool isCaptivePortalActive = false;
 
-// MQTT Topics for Smart Home Setup
+String senderId = "";
+String setup_topic = "";
+String delete_topic = "";
+
 const char* mqtt_server = "broker.hivemq.com";
 const int mqtt_port = 1883;
-const char* setup_topic = "esp32/setup/config";
-const char* delete_topic = "esp32/setup/delete";
 
 // -------------------------------------------------------------
 // 2. RECEIVER MANAGEMENT
@@ -45,8 +44,7 @@ const int MAX_RECEIVERS = 6;
 const int VISIBLE_ITEMS = 4;
 
 struct ReceiverDevice {
-  String nameEn;
-  String nameAr;
+  String name;
   String pubTopic;
   String subTopic;
   uint8_t mac[6];
@@ -87,7 +85,7 @@ U8G2_SH1106_128X64_NONAME_F_HW_I2C display(U8G2_R0, /* reset=*/U8X8_PIN_NONE);
 UTF8_Persian_Arabic_Reshaper reshaper;
 
 // -------------------------------------------------------------
-// 3. CAPTIVE PORTAL HTML (Matched to Dark Theme UI)
+// 3. CAPTIVE PORTAL HTML (Dark Theme)
 // -------------------------------------------------------------
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -97,94 +95,22 @@ const char index_html[] PROGMEM = R"rawliteral(
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Wi-Fi Setup</title>
   <style>
-    body { 
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
-      background-color: #0b0f19; 
-      color: #ffffff; 
-      margin: 0; 
-      display: flex; 
-      flex-direction: column; 
-      height: 100vh; 
-    }
-    .header { 
-      display: flex; 
-      justify-content: space-between; 
-      align-items: center; 
-      padding: 20px 30px; 
-      width: 100%; 
-      box-sizing: border-box; 
-      position: absolute; 
-      top: 0; 
-    }
-    .logo { 
-      color: #00d2ff; 
-      font-size: 24px; 
-      font-weight: 700; 
-      letter-spacing: 1px; 
-    }
-    .lang-btn { 
-      display: inline-flex; 
-      align-items: center; 
-      gap: 6px; 
-      color: #00d2ff; 
-      font-size: 14px; 
-      background: none; 
-      border: none; 
-      cursor: pointer; 
-      font-family: inherit; 
-    }
-    .lang-btn svg { width: 16px; height: 16px; }
-    .form-container { 
-      margin: auto; 
-      width: 85%; 
-      max-width: 320px; 
-      text-align: center; 
-    }
-    h1 { 
-      font-size: 22px; 
-      margin-bottom: 30px; 
-      font-weight: 600; 
-    }
-    input { 
-      width: 100%; 
-      padding: 12px 15px; 
-      margin-bottom: 16px; 
-      background-color: rgba(255, 255, 255, 0.03); 
-      border: 1px solid rgba(255, 255, 255, 0.1); 
-      border-radius: 6px; 
-      box-sizing: border-box; 
-      font-size: 14px; 
-      color: #ffffff; 
-      outline: none; 
-      transition: 0.3s; 
-    }
+    body { font-family: sans-serif; background-color: #0b0f19; color: #ffffff; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 20px 30px; width: 100%; box-sizing: border-box; position: absolute; top: 0; }
+    .logo { color: #00d2ff; font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+    .lang-btn { display: inline-flex; align-items: center; gap: 6px; color: #00d2ff; font-size: 14px; background: none; border: none; cursor: pointer; font-family: inherit; }
+    .form-container { margin: auto; width: 85%; max-width: 320px; text-align: center; }
+    h1 { font-size: 22px; margin-bottom: 30px; font-weight: 600; }
+    input { width: 100%; padding: 12px 15px; margin-bottom: 16px; background-color: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; box-sizing: border-box; font-size: 14px; color: #ffffff; outline: none; }
     input::placeholder { color: #888; }
-    input:focus { border-color: #00d2ff; background-color: rgba(0, 210, 255, 0.05); }
-    button.authBtn { 
-      width: 100%; 
-      padding: 12px; 
-      background-color: #00d2ff; 
-      color: #ffffff; 
-      border: none; 
-      border-radius: 6px; 
-      cursor: pointer; 
-      font-size: 15px; 
-      font-weight: 600; 
-      transition: 0.2s; 
-      margin-top: 5px; 
-    }
-    button.authBtn:hover { background-color: #00a8cc; }
+    button.authBtn { width: 100%; padding: 12px; background-color: #00d2ff; color: #ffffff; border: none; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; margin-top: 5px; }
   </style>
 </head>
 <body>
   <div class="header">
     <div class="logo">KAD</div>
-    <button class="lang-btn" onclick="toggleLang()" dir="rtl">
-      <span id="langText">عربي</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-    </button>
+    <button class="lang-btn" onclick="toggleLang()" dir="rtl"><span id="langText">عربي</span></button>
   </div>
-
   <div class="form-container">
     <h1 id="title">Wi-Fi Setup</h1>
     <form action="/save" method="POST">
@@ -193,7 +119,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       <button type="submit" class="authBtn" id="btn">Connect</button>
     </form>
   </div>
-
   <script>
     let ar = false;
     function toggleLang() {
@@ -201,7 +126,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       document.documentElement.lang = ar ? "ar" : "en";
       document.documentElement.dir = ar ? "rtl" : "ltr";
       document.getElementById("langText").innerText = ar ? "English" : "عربي";
-      document.querySelector(".lang-btn").dir = ar ? "ltr" : "rtl";
       document.getElementById("title").innerText = ar ? "إعداد شبكة Wi-Fi" : "Wi-Fi Setup";
       document.getElementById("ssid").placeholder = ar ? "اسم الشبكة (SSID)" : "Wi-Fi Name (SSID)";
       document.getElementById("pass").placeholder = ar ? "كلمة المرور" : "Password";
@@ -212,34 +136,26 @@ const char index_html[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-// Captive Portal Redirect Handler
 class CaptiveRequestHandler : public AsyncWebHandler {
 public:
   CaptiveRequestHandler() {}
   virtual ~CaptiveRequestHandler() {}
   bool canHandle(AsyncWebServerRequest *request) { return true; }
-  void handleRequest(AsyncWebServerRequest *request) {
-    request->redirect("http://192.168.4.1/");
-  }
+  void handleRequest(AsyncWebServerRequest *request) { request->redirect("http://192.168.4.1/"); }
 };
 
-// -------------------------------------------------------------
-// HELPER FUNCTIONS
-// -------------------------------------------------------------
 void parseMacAddress(const char* macStr, uint8_t* macBytes) {
-  sscanf(macStr, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
-         &macBytes[0], &macBytes[1], &macBytes[2],
-         &macBytes[3], &macBytes[4], &macBytes[5]);
+  sscanf(macStr, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx", &macBytes[0], &macBytes[1], &macBytes[2], &macBytes[3], &macBytes[4], &macBytes[5]);
 }
 
-String getDisplayText(String enText, String arText) {
-  if (currentLang == 0) return enText;
-  return reshaper.reshape((char*)arText.c_str());
+String getFormattedSenderId() {
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  char idBuffer[16];
+  snprintf(idBuffer, sizeof(idBuffer), "SND_%02X%02X%02X", mac[3], mac[4], mac[5]);
+  return String(idBuffer);
 }
 
-// -------------------------------------------------------------
-// DISPLAY SCREENS
-// -------------------------------------------------------------
 void runLanguageSetup() {
   int tempLang = 0; 
   bool selected = false;
@@ -257,21 +173,21 @@ void runLanguageSetup() {
       currentLang = tempLang;
       preferences.putInt("lang", currentLang);
       selected = true;
-      display.clearBuffer(); display.setCursor(30, 35); display.print(getDisplayText("Saved: EN", "تم الحفظ").c_str()); display.sendBuffer(); delay(1000);
+      display.clearBuffer(); display.setCursor(30, 35); display.print((currentLang == 0 ? "Saved: EN" : reshaper.reshape((char*)"تم الحفظ")).c_str()); display.sendBuffer(); delay(1000);
     }
   }
 }
 
 void renderMainMenu() {
-  if(isCaptivePortalActive) return; // Block main menu rendering during setup
+  if(isCaptivePortalActive) return;
   
   display.clearBuffer();
   int pairedCount = 0;
   for (int i = 0; i < MAX_RECEIVERS; i++) { if (receivers[i].isConfigured) pairedCount++; }
 
   if (pairedCount == 0) {
-    display.setCursor(10, 30); display.print(getDisplayText("No Devices Paired", "لا توجد أجهزة").c_str());
-    display.setCursor(15, 50); display.print(getDisplayText("Scan QR to add", "امسح الرمز للإضافة").c_str());
+    display.setCursor(10, 25); display.print(senderId.c_str());
+    display.setCursor(10, 45); display.print((currentLang == 0 ? "No Devices Paired" : reshaper.reshape((char*)"لا توجد أجهزة")).c_str());
     display.sendBuffer(); return;
   }
 
@@ -289,9 +205,8 @@ void renderMainMenu() {
     if (currentVisibleCount >= topIndex && renderRow < VISIBLE_ITEMS) {
       int yPos = (renderRow * 16) + 14;
       display.setCursor(0, yPos); display.print(i == selectedIndex ? "> " : "  ");
-      String devName = (currentLang == 1) ? receivers[i].nameAr : receivers[i].nameEn;
-      if (currentLang == 1) devName = reshaper.reshape((char*)devName.c_str());
-      display.print(devName.c_str());
+      String devName = receivers[i].name;
+      display.print(reshaper.reshape((char*)devName.c_str()).c_str());
       renderRow++;
     }
     currentVisibleCount++;
@@ -302,9 +217,8 @@ void renderMainMenu() {
 void showDeviceActionScreen(int idx) {
   display.clearBuffer();
   display.setCursor(0, 20);
-  String devName = (currentLang == 1) ? receivers[idx].nameAr : receivers[idx].nameEn;
-  if (currentLang == 1) devName = reshaper.reshape((char*)devName.c_str());
-  display.print(devName.c_str());
+  String devName = receivers[idx].name;
+  display.print(reshaper.reshape((char*)devName.c_str()).c_str());
 
   display.setCursor(0, 45);
   if (currentLang == 0) {
@@ -316,9 +230,6 @@ void showDeviceActionScreen(int idx) {
   display.sendBuffer(); delay(1200); renderMainMenu();
 }
 
-// -------------------------------------------------------------
-// DATA STORAGE & ESP-NOW
-// -------------------------------------------------------------
 void registerPeer(uint8_t* macAddr) {
   esp_now_del_peer(macAddr);
   memset(&peerInfo, 0, sizeof(peerInfo));
@@ -342,12 +253,12 @@ void sendEspNowToReceiver(int idx) {
 void loadStoredReceivers() {
   preferences.begin("dev_store", false);
   for (int i = 0; i < MAX_RECEIVERS; i++) {
-    String nameEnKey = "nE_" + String(i); String nameArKey = "nA_" + String(i);
+    String nameKey = "name_" + String(i);
     String pubKey = "pub_" + String(i); String subKey = "sub_" + String(i);
     String macKey = "mac_" + String(i); String stateKey = "st_" + String(i);
 
-    if (preferences.isKey(nameEnKey.c_str())) {
-      receivers[i].nameEn = preferences.getString(nameEnKey.c_str(), ""); receivers[i].nameAr = preferences.getString(nameArKey.c_str(), "");
+    if (preferences.isKey(nameKey.c_str())) {
+      receivers[i].name = preferences.getString(nameKey.c_str(), "");
       receivers[i].pubTopic = preferences.getString(pubKey.c_str(), ""); receivers[i].subTopic = preferences.getString(subKey.c_str(), "");
       String macStr = preferences.getString(macKey.c_str(), ""); parseMacAddress(macStr.c_str(), receivers[i].mac);
       receivers[i].state = preferences.getBool(stateKey.c_str(), false); receivers[i].isConfigured = true;
@@ -357,11 +268,11 @@ void loadStoredReceivers() {
   }
 }
 
-void saveReceiverToNVS(int idx, String nameEn, String nameAr, String pub, String sub, String macStr) {
-  receivers[idx].nameEn = nameEn; receivers[idx].nameAr = nameAr; receivers[idx].pubTopic = pub; receivers[idx].subTopic = sub;
+void saveReceiverToNVS(int idx, String name, String pub, String sub, String macStr) {
+  receivers[idx].name = name; receivers[idx].pubTopic = pub; receivers[idx].subTopic = sub;
   parseMacAddress(macStr.c_str(), receivers[idx].mac); receivers[idx].isConfigured = true;
 
-  preferences.putString(("nE_" + String(idx)).c_str(), nameEn); preferences.putString(("nA_" + String(idx)).c_str(), nameAr);
+  preferences.putString(("name_" + String(idx)).c_str(), name);
   preferences.putString(("pub_" + String(idx)).c_str(), pub); preferences.putString(("sub_" + String(idx)).c_str(), sub);
   preferences.putString(("mac_" + String(idx)).c_str(), macStr);
 }
@@ -369,14 +280,11 @@ void saveReceiverToNVS(int idx, String nameEn, String nameAr, String pub, String
 void deleteReceiverFromNVS(int idx) {
   if (idx < 0 || idx >= MAX_RECEIVERS) return;
   receivers[idx].isConfigured = false; receivers[idx].state = false;
-  preferences.remove(("nE_" + String(idx)).c_str()); preferences.remove(("nA_" + String(idx)).c_str());
+  preferences.remove(("name_" + String(idx)).c_str());
   preferences.remove(("pub_" + String(idx)).c_str()); preferences.remove(("sub_" + String(idx)).c_str());
   preferences.remove(("mac_" + String(idx)).c_str()); preferences.remove(("st_" + String(idx)).c_str());
 }
 
-// -------------------------------------------------------------
-// MQTT & CALLBACKS
-// -------------------------------------------------------------
 void callback(char* topic, byte* payload, unsigned int length) {
   String message = ""; for (unsigned int i = 0; i < length; i++) message += (char)payload[i];
   String recvTopic = String(topic);
@@ -384,7 +292,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
   if (recvTopic == setup_topic) {
     StaticJsonDocument<512> doc;
     if (!deserializeJson(doc, message)) {
-      String nameEn = doc["nameEn"] | "New Device"; String nameAr = doc["nameAr"] | "جهاز جديد";
+      String name = doc["name"] | "New Device";
       String pub = doc["pubTopic"] | ""; String sub = doc["subTopic"] | "";
       String macStr = doc["mac"] | "FF:FF:FF:FF:FF:FF";
       int targetIdx = doc.containsKey("targetIdx") ? doc["targetIdx"].as<int>() : -1;
@@ -395,7 +303,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
         }
         if (targetIdx == -1) targetIdx = 0;
       }
-      saveReceiverToNVS(targetIdx, nameEn, nameAr, pub, sub, macStr);
+      saveReceiverToNVS(targetIdx, name, pub, sub, macStr);
       if (client.connected() && pub.length() > 0) client.subscribe(pub.c_str());
       renderMainMenu();
     }
@@ -405,8 +313,8 @@ void callback(char* topic, byte* payload, unsigned int length) {
   if (recvTopic == delete_topic) {
     StaticJsonDocument<128> doc;
     if (!deserializeJson(doc, message)) {
-      int targetIdx = doc["index"] | -1; String source = doc["source"] | "web";
-      if (targetIdx >= 0 && targetIdx < MAX_RECEIVERS && source != "esp32") { deleteReceiverFromNVS(targetIdx); renderMainMenu(); }
+      int targetIdx = doc["index"] | -1;
+      if (targetIdx >= 0 && targetIdx < MAX_RECEIVERS) { deleteReceiverFromNVS(targetIdx); renderMainMenu(); }
     }
     return;
   }
@@ -425,16 +333,16 @@ void callback(char* topic, byte* payload, unsigned int length) {
 
 void manageConnections() {
   unsigned long now = millis();
-  if (WiFi.status() != WL_CONNECTED) return; // Prevent loop blocking
+  if (WiFi.status() != WL_CONNECTED) return;
 
   if (!client.connected()) {
     digitalWrite(mqttLedPin, LOW);
     if (now - lastMqttRetry > mqttRetryInterval) {
       lastMqttRetry = now;
-      String clientId = "ESP32Sender-" + String(random(0xffff), HEX);
+      String clientId = "ESP32Sender-" + senderId + "-" + String(random(0xffff), HEX);
       if (client.connect(clientId.c_str())) {
         digitalWrite(mqttLedPin, HIGH);
-        client.subscribe(setup_topic); client.subscribe(delete_topic);
+        client.subscribe(setup_topic.c_str()); client.subscribe(delete_topic.c_str());
         for (int i = 0; i < MAX_RECEIVERS; i++) {
           if (receivers[i].isConfigured) {
             if (receivers[i].pubTopic.length() > 0) client.subscribe(receivers[i].pubTopic.c_str());
@@ -448,11 +356,12 @@ void manageConnections() {
 
 void OnDataSent(const wifi_tx_info_t* tx_info, esp_now_send_status_t status) {}
 
-// -------------------------------------------------------------
-// SETUP W/ CAPTIVE PORTAL LOGIC
-// -------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
+
+  senderId = getFormattedSenderId();
+  setup_topic = "esp32/" + senderId + "/setup/config";
+  delete_topic = "esp32/" + senderId + "/setup/delete";
 
   pinMode(mqttLedPin, OUTPUT); digitalWrite(mqttLedPin, LOW);
   pinMode(BUTTON_DOWN_PIN, INPUT_PULLUP); pinMode(BUTTON_UP_PIN, INPUT_PULLUP);
@@ -460,14 +369,12 @@ void setup() {
   Wire.begin();
   display.begin(); display.enableUTF8Print(); display.setFont(u8g2_font_unifont_t_arabic);
 
-  // Language check
   preferences.begin("dev_store", false);
   currentLang = preferences.getInt("lang", -1);
   if (currentLang == -1) runLanguageSetup();
 
   loadStoredReceivers();
 
-  // Try to connect to saved Wi-Fi
   String savedSSID = preferences.getString("ssid", "");
   String savedPASS = preferences.getString("pass", "");
   
@@ -476,11 +383,25 @@ void setup() {
     display.clearBuffer(); display.setCursor(0, 30); display.print("Connecting WiFi..."); display.sendBuffer();
     WiFi.begin(savedSSID.c_str(), savedPASS.c_str());
     
+    // Try connecting for 10 seconds (20 retries * 500ms)
     int retries = 0;
-    while (WiFi.status() != WL_CONNECTED && retries < 20) { delay(500); retries++; }
+    while (WiFi.status() != WL_CONNECTED && retries < 20) { 
+      delay(500); 
+      retries++; 
+    }
+
+    // If connection failed after 10 seconds, reboot to retry again
+    if (WiFi.status() != WL_CONNECTED) {
+      display.clearBuffer();
+      display.setCursor(0, 25); display.print("WiFi Conn Failed!");
+      display.setCursor(0, 45); display.print("Restarting...");
+      display.sendBuffer();
+      delay(1000);
+      ESP.restart();
+    }
   }
 
-  // If connection fails or no credentials exist, start the Captive Portal
+  // If no saved Wi-Fi exists, start Captive Portal AP
   if (WiFi.status() != WL_CONNECTED) {
     isCaptivePortalActive = true;
     
@@ -493,38 +414,27 @@ void setup() {
     WiFi.mode(WIFI_AP);
     WiFi.softAP("Smart Device Setup");
     
-    // Redirect all DNS requests to the ESP32 IP
     dnsServer.start(53, "*", WiFi.softAPIP());
 
-    server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){
-      request->send_P(200, "text/html", index_html);
-    });
-
+    server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){ request->send_P(200, "text/html", index_html); });
     server.on("/save", HTTP_POST, [](AsyncWebServerRequest *request){
       String newSSID; String newPASS;
       if (request->hasParam("ssid", true)) newSSID = request->getParam("ssid", true)->value();
       if (request->hasParam("pass", true)) newPASS = request->getParam("pass", true)->value();
 
       preferences.begin("dev_store", false);
-      preferences.putString("ssid", newSSID);
-      preferences.putString("pass", newPASS);
+      preferences.putString("ssid", newSSID); preferences.putString("pass", newPASS);
       
-      request->send(200, "text/html", "<h2>Credentials Saved. The device is restarting...</h2>");
-      delay(2000);
-      ESP.restart(); // Restart to connect as standard station
+      request->send(200, "text/html", "<h2>Credentials Saved. Restarting...</h2>");
+      delay(2000); ESP.restart();
     });
 
     server.addHandler(new CaptiveRequestHandler());
     server.begin();
 
-    // Infinite loop processing DNS requests. Device won't boot further until Wi-Fi is set.
-    while(true) {
-      dnsServer.processNextRequest();
-      delay(10);
-    }
+    while(true) { dnsServer.processNextRequest(); delay(10); }
   }
 
-  // Wi-Fi is connected, proceed normally
   client.setServer(mqtt_server, mqtt_port);
   client.setCallback(callback);
 
@@ -534,7 +444,7 @@ void setup() {
 }
 
 void loop() {
-  if (isCaptivePortalActive) return; // Ignore loop if in portal mode
+  if (isCaptivePortalActive) return;
 
   unsigned long now = millis();
   manageConnections();
@@ -576,12 +486,8 @@ void loop() {
       if (!upHoldHandled && (now - upPressTime >= HOLD_DURATION)) {
         upHoldHandled = true;
         if (receivers[selectedIndex].isConfigured) {
-          if (client.connected()) {
-            StaticJsonDocument<128> doc; doc["index"] = selectedIndex; doc["source"] = "esp32";
-            char buffer[128]; serializeJson(doc, buffer); client.publish(delete_topic, buffer);
-          }
           deleteReceiverFromNVS(selectedIndex);
-          display.clearBuffer(); display.setCursor(15, 35); display.print(getDisplayText("DEVICE DELETED", "تم الحذف").c_str()); display.sendBuffer(); delay(1000);
+          display.clearBuffer(); display.setCursor(15, 35); display.print((currentLang == 0 ? "DEVICE DELETED" : reshaper.reshape((char*)"تم الحذف")).c_str()); display.sendBuffer(); delay(1000);
           selectedIndex = 0; renderMainMenu();
         }
       }
