@@ -1,619 +1,921 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KAD Smart Device Control</title>
-    <script src="https://cdn.jsdelivr.net/npm/paho-mqtt@1.1.0/paho-mqtt.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="KAD smart device and appliance control dashboard">
+  <title>KAD | Smart Device Control</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/paho-mqtt@1.1.0/paho-mqtt.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
 </head>
 <body>
-
-    <header dir="ltr">
-        <div class="logo">
-            <img src="Screenshot_2026-07-18_220821-removebg-preview.png" alt="logo">
-        </div>
-        <div class="header-buttons">
-            <button class="settings-icon-btn" id="settingsBtn" onclick="openSettingsModal()" title="Settings" style="display: none;">⚙️</button>
-        </div>
-    </header>
-
-    <!-- AUTHENTICATION CONTAINER -->
-    <div id="auth-container" class="auth-card">
-        
-        <!-- LOGIN FORM -->
-        <div id="login-form">
-            <h2 data-i18n="signInTitle">Sign In</h2>
-            <input type="text" id="loginId" data-i18n-ph="loginIdPh" placeholder="Email or Username" required><br>
-            <input type="password" id="loginPassword" data-i18n-ph="passPh" placeholder="Password" required><br>
-            <button class="authBtn" onclick="login()" data-i18n="loginBtn">Login</button>
-            <p class="toggle-text"><span onclick="toggleView('register-form')" data-i18n="noAccountBtn">Don't have an account? Create one</span></p>
-            <p id="loginMessage" class="error-text" style="display: none;"></p>
-        </div>
-
-        <!-- REGISTER FORM -->
-        <div id="register-form" style="display: none;">
-            <h2 data-i18n="registerTitle">Create Account</h2>
-            <input type="email" id="regEmail" data-i18n-ph="emailPh" placeholder="Email" required><br>
-            <input type="text" id="regUsername" data-i18n-ph="usernamePh" placeholder="Username" required><br>
-            <input type="password" id="regPassword" data-i18n-ph="passPh" placeholder="Password" required><br>
-            <button class="authBtn" onclick="register()" data-i18n="createAccBtn">Create Account</button>
-            <p class="toggle-text"><span onclick="toggleView('login-form')" data-i18n="hasAccountBtn">Already have an account? Sign in</span></p>
-            <p id="regMessage" class="error-text" style="display: none;"></p>
-        </div>
-
+  <header class="topbar" dir="ltr">
+    <a class="brand" href="#" aria-label="KAD home" onclick="return false;">
+      <img id="brandLogo" src="Screenshot_2026-07-18_220821-removebg-preview.png" alt="KAD logo" onerror="this.style.display='none'; document.getElementById('brandFallback').style.display='inline-flex';">
+      <span id="brandFallback" class="brand-fallback" style="display:none;">KAD</span>
+      <span class="brand-divider"></span>
+      <span class="brand-caption">SMART CONTROL</span>
+    </a>
+    <div class="topbar-actions">
+      <div id="mqttStatus" class="connection-status status-idle" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="mqttStatusText">Disconnected</span>
+      </div>
+      <button class="icon-button" id="settingsBtn" type="button" onclick="openSettingsModal()" title="Settings" aria-label="Settings" style="display:none;">⚙</button>
     </div>
+  </header>
 
-    <!-- SENDERS PAGE (DEVICES) -->
-    <div id="sendersSection" style="display: none;">
-        <h1 data-i18n="mySendersTitle">My Devices (Senders)</h1>
-        <div id="senderQrReader" class="qr-box" style="display: none;"></div>
-        <div id="sendersContainer" class="squares-wrapper"></div>
-    </div>
-
-    <!-- RECEIVERS PAGE (APPLIANCES) -->
-    <div id="receiversSection" style="display: none;">
-        <button class="small-btn back-btn" onclick="showSendersSection()" data-i18n="backToSenders">← Back to Devices</button>
-        <h1 id="deviceHeader">Appliance Control</h1>
-        <div id="receiverQrReader" class="qr-box" style="display: none;"></div>
-        <div id="clientButtonsContainer" class="squares-wrapper"></div>
-    </div>
-
-    <!-- SETTINGS MODAL -->
-    <div id="settingsModal" class="modal-overlay" style="display: none;">
-        <div class="modal-content form-container settings-modal-card">
-            <h2 data-i18n="settingsTitle">Settings</h2>
-            <div class="settings-actions">
-                <button class="authBtn lang-settings-btn" id="langToggleBtn" onclick="toggleLanguage()" dir="auto">🌐 عربي</button>
-                <button class="authBtn logout-settings-btn" id="logoutBtn" onclick="logout()" data-i18n="signOut" dir="auto">Sign Out</button>
-            </div>
-            <button class="small-btn close-modal-btn" onclick="closeSettingsModal()" data-i18n="closeBtn">Close</button>
+  <main>
+    <!-- AUTHENTICATION -->
+    <section id="auth-container" class="auth-layout">
+      <div class="auth-intro">
+        <div class="intro-chip"><span class="intro-chip-dot"></span> CONNECTED LIVING</div>
+        <h1>Control your space.<br><span>Simply.</span></h1>
+        <p class="intro-copy">A single place to manage your KAD devices and the appliances connected to them.</p>
+        <div class="intro-feature-list">
+          <div class="intro-feature"><span class="feature-icon">⌁</span><span>Control your devices remotely</span></div>
+          <div class="intro-feature"><span class="feature-icon">▦</span><span>Pair devices with a QR code</span></div>
+          <div class="intro-feature"><span class="feature-icon">◉</span><span>English and Arabic interface</span></div>
         </div>
-    </div>
+        <div class="intro-orbit orbit-one"></div>
+        <div class="intro-orbit orbit-two"></div>
+      </div>
 
-    <!-- NAME INPUT MODAL -->
-    <div id="nameModal" class="modal-overlay" style="display: none;">
-        <div class="modal-content form-container">
-            <h2 id="modalTitle">Name Device</h2>
-            <input type="text" id="modalNameInput" placeholder="Enter device name..." required><br>
-            <button class="authBtn" onclick="submitNameModal()" data-i18n="saveBtn">Save</button>
-            <button class="small-btn" style="margin-top: 10px;" onclick="closeNameModal()" data-i18n="cancelBtn">Cancel</button>
+      <div class="auth-card">
+        <div class="auth-card-heading">
+          <div class="auth-mark">K</div>
+          <div>
+            <p class="eyebrow">WELCOME TO KAD</p>
+            <h2 data-i18n="signInTitle">Sign in</h2>
+          </div>
         </div>
+
+        <div id="login-form" class="auth-form">
+          <p class="form-description" data-i18n="loginDescription">Sign in to continue to your control panel.</p>
+          <label for="loginId" data-i18n="loginIdLabel">Email or username</label>
+          <input type="text" id="loginId" data-i18n-ph="loginIdPh" placeholder="Email or username" autocomplete="username" required>
+          <label for="loginPassword" data-i18n="passwordLabel">Password</label>
+          <input type="password" id="loginPassword" data-i18n-ph="passPh" placeholder="Password" autocomplete="current-password" required>
+          <button class="primary-button" type="button" onclick="login()" data-i18n="loginBtn">Sign in</button>
+          <p class="form-switch"><span data-i18n="noAccountText">New to KAD?</span> <button type="button" class="text-button" onclick="toggleView('register-form')" data-i18n="noAccountBtn">Create an account</button></p>
+          <p id="loginMessage" class="message error-text" role="alert" style="display:none;"></p>
+        </div>
+
+        <div id="register-form" class="auth-form" style="display:none;">
+          <p class="form-description" data-i18n="registerDescription">Create an account to organize your devices.</p>
+          <label for="regEmail" data-i18n="emailLabel">Email address</label>
+          <input type="email" id="regEmail" data-i18n-ph="emailPh" placeholder="Email address" autocomplete="email" required>
+          <label for="regUsername" data-i18n="usernameLabel">Username</label>
+          <input type="text" id="regUsername" data-i18n-ph="usernamePh" placeholder="Username" autocomplete="username" required>
+          <label for="regPassword" data-i18n="passwordLabel">Password</label>
+          <input type="password" id="regPassword" data-i18n-ph="passPh" placeholder="Password" autocomplete="new-password" required>
+          <button class="primary-button" type="button" onclick="register()" data-i18n="createAccBtn">Create account</button>
+          <p class="form-switch"><span data-i18n="hasAccountText">Already have an account?</span> <button type="button" class="text-button" onclick="toggleView('login-form')" data-i18n="hasAccountBtn">Sign in</button></p>
+          <p id="regMessage" class="message error-text" role="alert" style="display:none;"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SENDERS / DEVICES -->
+    <section id="sendersSection" class="dashboard-section" style="display:none;">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow" data-i18n="workspaceEyebrow">YOUR WORKSPACE</p>
+          <h1 data-i18n="mySendersTitle">My devices</h1>
+          <p class="section-description" data-i18n="sendersDescription">Choose a device to view and control its appliances.</p>
+        </div>
+        <div class="heading-tag"><span class="heading-tag-dot"></span><span data-i18n="privateWorkspace">Your device space</span></div>
+      </div>
+      <div id="senderQrReader" class="qr-box" style="display:none;"></div>
+      <div id="sendersContainer" class="device-grid"></div>
+    </section>
+
+    <!-- RECEIVERS / APPLIANCES -->
+    <section id="receiversSection" class="dashboard-section" style="display:none;">
+      <div class="receiver-toolbar">
+        <button class="back-button" type="button" onclick="showSendersSection()"><span aria-hidden="true">←</span> <span data-i18n="backToSenders">Back to devices</span></button>
+      </div>
+      <div class="page-heading receiver-heading">
+        <div>
+          <p class="eyebrow" data-i18n="applianceEyebrow">DEVICE APPLIANCES</p>
+          <h1 id="deviceHeader">Appliance control</h1>
+          <p class="section-description" data-i18n="receiversDescription">Tap an appliance to change its state.</p>
+        </div>
+        <div class="heading-tag"><span class="heading-tag-dot"></span><span data-i18n="liveControl">Live control</span></div>
+      </div>
+      <div id="receiverQrReader" class="qr-box" style="display:none;"></div>
+      <div id="clientButtonsContainer" class="device-grid appliance-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span>© <span id="currentYear"></span> KAD</span><span data-i18n="footerCaption">SMART DEVICE CONTROL</span></footer>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-content settings-modal-card">
+      <div class="modal-heading">
+        <div><p class="eyebrow">KAD</p><h2 id="settingsTitle" data-i18n="settingsTitle">Settings</h2></div>
+        <button class="modal-close" type="button" onclick="closeSettingsModal()" aria-label="Close">×</button>
+      </div>
+      <p class="modal-description" data-i18n="settingsDescription">Manage your language and account session.</p>
+      <div class="settings-actions">
+        <button class="secondary-button" id="langToggleBtn" type="button" onclick="toggleLanguage()" dir="auto">🌐 عربي</button>
+        <button class="danger-button" id="logoutBtn" type="button" onclick="logout()" data-i18n="signOut">Sign out</button>
+      </div>
+      <button class="modal-done" type="button" onclick="closeSettingsModal()" data-i18n="closeBtn">Done</button>
     </div>
+  </div>
 
-    <script>
-        const translations = {
-            en: {
-                langToggle: "🌐 عربي",
-                signInTitle: "Login",
-                registerTitle: "Create Account",
-                settingsTitle: "Settings",
-                loginIdPh: "Email or Username",
-                emailPh: "Email",
-                usernamePh: "Username",
-                passPh: "Password",
-                loginBtn: "Login",
-                createAccBtn: "Create Account",
-                noAccountBtn: "Don't have an account? Create one",
-                hasAccountBtn: "Already have an account? Sign in",
-                signOut: "Sign Out",
-                mySendersTitle: "My Devices",
-                backToSenders: "← Back to Devices",
-                stateOn: "ON",
-                stateOff: "OFF",
-                deleteDev: "✕ Delete Device",
-                addSenderCard: "+ Add Device",
-                addReceiverCard: "+ Add Appliance",
-                noSenders: "No devices added yet. Click + below to pair one.",
-                noReceivers: "No Appliances added to this device yet. Click + below to pair one.",
-                alertDelConf: "Are you sure you want to remove this item?",
-                nameSenderModalTitle: "Name Your Device",
-                nameReceiverModalTitle: "Name Your Appliance",
-                saveBtn: "Save",
-                cancelBtn: "Cancel",
-                closeBtn: "Close",
-                invalidQr: "Invalid QR code format."
-            },
-            ar: {
-                langToggle: "🌐 English",
-                signInTitle: "تسجيل الدخول",
-                registerTitle: "إنشاء حساب",
-                settingsTitle: "الإعدادات",
-                loginIdPh: "البريد الإلكتروني أو اسم المستخدم",
-                emailPh: "البريد الإلكتروني",
-                usernamePh: "اسم المستخدم",
-                passPh: "كلمة المرور",
-                loginBtn: "دخول",
-                createAccBtn: "إنشاء حساب",
-                noAccountBtn: "ليس لديك حساب؟ أنشئ حساباً",
-                hasAccountBtn: "لديك حساب بالفعل؟ سجل الدخول",
-                signOut: "تسجيل الخروج",
-                mySendersTitle: "أجهزتي",
-                backToSenders: "العودة للأجهزة →",
-                stateOn: "تشغيل",
-                stateOff: "إيقاف",
-                deleteDev: "✕ حذف الجهاز",
-                addSenderCard: "إضافة جهاز",
-                addReceiverCard: "+ إضافة جهاز استقبال",
-                noSenders: "لا توجد أجهزة إرسال. اضغط على المربع + لإضافة جهاز جديد.",
-                noReceivers: "لا توجد أجهزة استقبال. اضغط على المربع + لإضافة جهاز جديد.",
-                alertDelConf: "هل أنت متأكد من الحذف؟",
-                nameSenderModalTitle: "تسمية جهاز الإرسال",
-                nameReceiverModalTitle: "تسمية جهاز الاستقبال",
-                saveBtn: "حفظ",
-                cancelBtn: "إلغاء",
-                closeBtn: "إغلاق",
-                invalidQr: "صيغة رمز QR غير صالحة."
-            }
-        };
+  <!-- DEVICE NAME MODAL -->
+  <div id="nameModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-content name-modal-card">
+      <div class="modal-heading">
+        <div><p class="eyebrow">DEVICE SETUP</p><h2 id="modalTitle">Name your device</h2></div>
+        <button class="modal-close" type="button" onclick="closeNameModal()" aria-label="Close">×</button>
+      </div>
+      <p class="modal-description" data-i18n="nameDescription">Choose a name that helps you recognize this device.</p>
+      <label for="modalNameInput" data-i18n="deviceNameLabel">Device name</label>
+      <input type="text" id="modalNameInput" data-i18n-ph="deviceNamePh" placeholder="Enter a device name" maxlength="48" autocomplete="off" required>
+      <p id="nameMessage" class="message error-text" role="alert" style="display:none;"></p>
+      <div class="modal-actions">
+        <button class="secondary-button" type="button" onclick="closeNameModal()" data-i18n="cancelBtn">Cancel</button>
+        <button class="primary-button modal-save" type="button" onclick="submitNameModal()" data-i18n="saveBtn">Save device</button>
+      </div>
+    </div>
+  </div>
 
-        let currentLang = localStorage.getItem("preferredLang") || "en";
+  <script>
+    const translations = {
+      en: {
+        langToggle: "🌐 عربي",
+        signInTitle: "Sign in",
+        registerTitle: "Create account",
+        settingsTitle: "Settings",
+        loginDescription: "Sign in to continue to your control panel.",
+        registerDescription: "Create an account to organize your devices.",
+        loginIdLabel: "Email or username",
+        emailLabel: "Email address",
+        usernameLabel: "Username",
+        passwordLabel: "Password",
+        loginIdPh: "Email or username",
+        emailPh: "Email address",
+        usernamePh: "Username",
+        passPh: "Password",
+        loginBtn: "Sign in",
+        createAccBtn: "Create account",
+        noAccountText: "New to KAD?",
+        noAccountBtn: "Create an account",
+        hasAccountText: "Already have an account?",
+        hasAccountBtn: "Sign in",
+        signOut: "Sign out",
+        mySendersTitle: "My devices",
+        workspaceEyebrow: "YOUR WORKSPACE",
+        sendersDescription: "Choose a device to view and control its appliances.",
+        privateWorkspace: "Your device space",
+        backToSenders: "Back to devices",
+        applianceEyebrow: "DEVICE APPLIANCES",
+        receiversDescription: "Tap an appliance to change its state.",
+        liveControl: "Live control",
+        stateOn: "ON",
+        stateOff: "OFF",
+        deleteDev: "Remove",
+        addSenderCard: "Add a device",
+        addReceiverCard: "Add an appliance",
+        noSendersTitle: "No devices yet",
+        noSenders: "Pair your first KAD sender by scanning its QR code.",
+        noReceiversTitle: "No appliances yet",
+        noReceivers: "Pair an appliance receiver to this device using its QR code.",
+        alertDelConf: "Are you sure you want to remove this item?",
+        nameSenderModalTitle: "Name your device",
+        nameReceiverModalTitle: "Name your appliance",
+        nameDescription: "Choose a name that helps you recognize this device.",
+        deviceNameLabel: "Device name",
+        deviceNamePh: "Enter a device name",
+        saveBtn: "Save device",
+        cancelBtn: "Cancel",
+        closeBtn: "Done",
+        invalidQr: "That QR code is not valid for this action.",
+        mqttConnected: "Connected",
+        mqttConnecting: "Connecting",
+        mqttDisconnected: "Disconnected",
+        mqttError: "Connection problem",
+        cameraError: "Could not open the camera. Allow camera access and use the site over HTTPS or localhost.",
+        serverError: "The server could not complete the request. Please try again.",
+        networkError: "Could not connect. Check your internet connection and try again.",
+        accountCreated: "Account created. Please sign in.",
+        footerCaption: "SMART DEVICE CONTROL",
+        settingsDescription: "Manage your language and account session.",
+        device: "Device",
+        appliancesCount: "appliances",
+        removeConfirmTitle: "Remove this item?",
+        mqttOffline: "Connect to the MQTT broker to control appliances.",
+        openDevice: "Open device"
+      },
+      ar: {
+        langToggle: "🌐 English",
+        signInTitle: "تسجيل الدخول",
+        registerTitle: "إنشاء حساب",
+        settingsTitle: "الإعدادات",
+        loginDescription: "سجّل الدخول للمتابعة إلى لوحة التحكم.",
+        registerDescription: "أنشئ حساباً لتنظيم أجهزتك.",
+        loginIdLabel: "البريد الإلكتروني أو اسم المستخدم",
+        emailLabel: "البريد الإلكتروني",
+        usernameLabel: "اسم المستخدم",
+        passwordLabel: "كلمة المرور",
+        loginIdPh: "البريد الإلكتروني أو اسم المستخدم",
+        emailPh: "البريد الإلكتروني",
+        usernamePh: "اسم المستخدم",
+        passPh: "كلمة المرور",
+        loginBtn: "دخول",
+        createAccBtn: "إنشاء حساب",
+        noAccountText: "جديد في KAD؟",
+        noAccountBtn: "أنشئ حساباً",
+        hasAccountText: "لديك حساب بالفعل؟",
+        hasAccountBtn: "تسجيل الدخول",
+        signOut: "تسجيل الخروج",
+        mySendersTitle: "أجهزتي",
+        workspaceEyebrow: "مساحة التحكم الخاصة بك",
+        sendersDescription: "اختر جهازاً لعرض الأجهزة المتصلة به والتحكم بها.",
+        privateWorkspace: "أجهزتك",
+        backToSenders: "العودة إلى الأجهزة",
+        applianceEyebrow: "الأجهزة المتصلة",
+        receiversDescription: "اضغط على الجهاز لتغيير حالته.",
+        liveControl: "تحكم مباشر",
+        stateOn: "تشغيل",
+        stateOff: "إيقاف",
+        deleteDev: "إزالة",
+        addSenderCard: "إضافة جهاز",
+        addReceiverCard: "إضافة جهاز استقبال",
+        noSendersTitle: "لا توجد أجهزة بعد",
+        noSenders: "اربط أول جهاز إرسال KAD عن طريق مسح رمز QR.",
+        noReceiversTitle: "لا توجد أجهزة متصلة بعد",
+        noReceivers: "اربط جهاز استقبال بهذا الجهاز عن طريق مسح رمز QR.",
+        alertDelConf: "هل أنت متأكد من رغبتك في إزالة هذا العنصر؟",
+        nameSenderModalTitle: "تسمية جهازك",
+        nameReceiverModalTitle: "تسمية الجهاز المتصل",
+        nameDescription: "اختر اسماً يساعدك على تمييز هذا الجهاز.",
+        deviceNameLabel: "اسم الجهاز",
+        deviceNamePh: "أدخل اسم الجهاز",
+        saveBtn: "حفظ الجهاز",
+        cancelBtn: "إلغاء",
+        closeBtn: "تم",
+        invalidQr: "رمز QR غير صالح لهذه العملية.",
+        mqttConnected: "متصل",
+        mqttConnecting: "جارٍ الاتصال",
+        mqttDisconnected: "غير متصل",
+        mqttError: "مشكلة في الاتصال",
+        cameraError: "تعذر فتح الكاميرا. اسمح بالوصول إلى الكاميرا واستخدم الموقع عبر HTTPS أو localhost.",
+        serverError: "تعذر على الخادم إكمال الطلب. حاول مرة أخرى.",
+        networkError: "تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.",
+        accountCreated: "تم إنشاء الحساب. يرجى تسجيل الدخول.",
+        footerCaption: "التحكم بالأجهزة الذكية",
+        settingsDescription: "إدارة اللغة وجلسة الحساب.",
+        device: "الجهاز",
+        appliancesCount: "أجهزة متصلة",
+        removeConfirmTitle: "إزالة هذا العنصر؟",
+        mqttOffline: "اتصل بخادم MQTT للتحكم بالأجهزة.",
+        openDevice: "فتح الجهاز"
+      }
+    };
 
-        function applyLanguage() {
-            document.documentElement.lang = currentLang;
-            document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
-            document.getElementById("langToggleBtn").innerText = translations[currentLang].langToggle;
+    let currentLang = localStorage.getItem("preferredLang") || "en";
+    let client = null;
+    let activeAccount = null;
+    let activeSender = null;
+    let buttonStates = Object.create(null);
+    let html5QrCodeScanner = null;
+    let pendingQrData = null;
+    let currentScanMode = null;
+    let mqttReconnectTimer = null;
+    let shouldReconnectMqtt = false;
 
-            document.querySelectorAll("[data-i18n]").forEach(el => {
-                const key = el.getAttribute("data-i18n");
-                if (translations[currentLang][key]) el.innerText = translations[currentLang][key];
-            });
+    const broker = "broker.hivemq.com";
+    const port = 8884;
+    const API_URL = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+      ? `http://${window.location.hostname}:3000/api`
+      : `${window.location.origin}/api`;
 
-            document.querySelectorAll("[data-i18n-ph]").forEach(el => {
-                const key = el.getAttribute("data-i18n-ph");
-                if (translations[currentLang][key]) el.placeholder = translations[currentLang][key];
-            });
+    const authContainer = document.getElementById("auth-container");
+    const sendersSection = document.getElementById("sendersSection");
+    const receiversSection = document.getElementById("receiversSection");
 
-            if (document.getElementById("sendersSection").style.display !== "none") renderSenders();
-            if (document.getElementById("receiversSection").style.display !== "none") renderReceivers();
+    document.getElementById("currentYear").textContent = new Date().getFullYear();
+
+    window.addEventListener("DOMContentLoaded", () => {
+      applyLanguage();
+      const savedUserData = localStorage.getItem("activeEspUser");
+      if (savedUserData) {
+        try {
+          activeAccount = JSON.parse(savedUserData);
+          if (activeAccount && activeAccount.email) openDashboard();
+          else localStorage.removeItem("activeEspUser");
+        } catch (error) {
+          localStorage.removeItem("activeEspUser");
         }
+      }
+    });
 
-        function toggleLanguage() {
-            currentLang = currentLang === "en" ? "ar" : "en";
-            localStorage.setItem("preferredLang", currentLang);
-            applyLanguage();
-        }
+    function t(key) {
+      return translations[currentLang][key] || translations.en[key] || key;
+    }
 
-        function openSettingsModal() {
-            document.getElementById("settingsModal").style.display = "flex";
-        }
+    function applyLanguage() {
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+      document.getElementById("langToggleBtn").textContent = t("langToggle");
 
-        function closeSettingsModal() {
-            document.getElementById("settingsModal").style.display = "none";
-        }
+      document.querySelectorAll("[data-i18n]").forEach((element) => {
+        const key = element.getAttribute("data-i18n");
+        if (t(key)) element.textContent = t(key);
+      });
+      document.querySelectorAll("[data-i18n-ph]").forEach((element) => {
+        const key = element.getAttribute("data-i18n-ph");
+        element.placeholder = t(key);
+      });
+      const authTitle = document.querySelector(".auth-card-heading h2");
+      if (authTitle) authTitle.textContent = document.getElementById("register-form").style.display === "flex" ? t("registerTitle") : t("signInTitle");
+      updateMqttStatusText();
+      if (activeAccount && sendersSection.style.display !== "none") renderSenders();
+      if (activeSender && receiversSection.style.display !== "none") renderReceivers();
+    }
 
-        const broker = "broker.hivemq.com";
-        const port = 8884;
-        const API_URL = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") 
-            ? `http://${window.location.hostname}:3000/api` : `${window.location.origin}/api`;
+    function toggleLanguage() {
+      currentLang = currentLang === "en" ? "ar" : "en";
+      localStorage.setItem("preferredLang", currentLang);
+      applyLanguage();
+    }
 
-        let client = null;
-        let activeAccount = null;
-        let activeSender = null;
-        let buttonStates = {};
-        let html5QrCodeScanner = null;
-        let pendingQrData = null;
-        let currentScanMode = null; 
-        let holdTimer = null;
-        let isHoldTriggered = false;
-        let ignoreMouse = false;
+    function setMessage(elementId, message, isError = true) {
+      const element = document.getElementById(elementId);
+      element.textContent = message;
+      element.classList.toggle("error-text", isError);
+      element.classList.toggle("success-text", !isError);
+      element.style.display = message ? "block" : "none";
+    }
 
-        const authContainer = document.getElementById("auth-container");
-        const sendersSection = document.getElementById("sendersSection");
-        const receiversSection = document.getElementById("receiversSection");
-        const settingsBtn = document.getElementById("settingsBtn");
+    function toggleView(viewId) {
+      document.getElementById("login-form").style.display = viewId === "login-form" ? "flex" : "none";
+      document.getElementById("register-form").style.display = viewId === "register-form" ? "flex" : "none";
+      setMessage("loginMessage", "");
+      setMessage("regMessage", "");
+      const title = document.querySelector(".auth-card-heading h2");
+      title.textContent = viewId === "login-form" ? t("signInTitle") : t("registerTitle");
+    }
 
-        window.addEventListener("DOMContentLoaded", () => {
-            applyLanguage(); 
-            const savedUserData = localStorage.getItem("activeEspUser");
-            if (savedUserData) {
-                activeAccount = JSON.parse(savedUserData);
-                openDashboard();
-            }
+    async function postJson(endpoint, payload) {
+      const response = await fetch(`${API_URL}/${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      let data;
+      try { data = await response.json(); }
+      catch { throw new Error(t("serverError")); }
+      if (!response.ok || !data.success) throw new Error(data.message || t("serverError"));
+      return data;
+    }
+
+    async function register() {
+      const email = document.getElementById("regEmail").value.trim();
+      const username = document.getElementById("regUsername").value.trim();
+      const password = document.getElementById("regPassword").value;
+      if (!email || !username || !password) {
+        setMessage("regMessage", currentLang === "ar" ? "يرجى تعبئة جميع الحقول." : "Please complete all fields.");
+        return;
+      }
+      try {
+        await postJson("register", { email, username, password });
+        document.getElementById("loginId").value = email;
+        document.getElementById("regPassword").value = "";
+        toggleView("login-form");
+        setMessage("loginMessage", t("accountCreated"), false);
+      } catch (error) {
+        setMessage("regMessage", error.message || t("networkError"));
+      }
+    }
+
+    async function login() {
+      const loginId = document.getElementById("loginId").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      if (!loginId || !password) {
+        setMessage("loginMessage", currentLang === "ar" ? "يرجى إدخال بيانات تسجيل الدخول." : "Enter your login details.");
+        return;
+      }
+      try {
+        const data = await postJson("login", { loginId, password });
+        activeAccount = data.user;
+        localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
+        document.getElementById("loginPassword").value = "";
+        setMessage("loginMessage", "");
+        openDashboard();
+      } catch (error) {
+        setMessage("loginMessage", error.message || t("networkError"));
+      }
+    }
+
+    function openDashboard() {
+      if (!activeAccount) return;
+      authContainer.style.display = "none";
+      receiversSection.style.display = "none";
+      sendersSection.style.display = "flex";
+      document.getElementById("settingsBtn").style.display = "inline-flex";
+      activeSender = null;
+      renderSenders();
+      initMqttConnection();
+    }
+
+    async function showSendersSection() {
+      await stopQrScanner();
+      receiversSection.style.display = "none";
+      sendersSection.style.display = "flex";
+      activeSender = null;
+      renderSenders();
+    }
+
+    function makeEmptyState(title, description, symbol) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      const icon = document.createElement("div");
+      icon.className = "empty-state-icon";
+      icon.textContent = symbol;
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      const copy = document.createElement("p");
+      copy.textContent = description;
+      empty.append(icon, heading, copy);
+      return empty;
+    }
+
+    function makeAddCard(label, onClick, symbol = "+") {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "add-device-card";
+      const icon = document.createElement("span");
+      icon.className = "add-device-icon";
+      icon.textContent = symbol;
+      const text = document.createElement("span");
+      text.className = "add-device-label";
+      text.textContent = label;
+      const helper = document.createElement("span");
+      helper.className = "add-device-helper";
+      helper.textContent = currentLang === "ar" ? "امسح رمز QR للبدء" : "Scan a QR code to get started";
+      button.append(icon, text, helper);
+      button.addEventListener("click", onClick);
+      return button;
+    }
+
+    function renderSenders() {
+      if (!activeAccount) return;
+      const container = document.getElementById("sendersContainer");
+      container.replaceChildren();
+      const senders = Array.isArray(activeAccount.senders) ? activeAccount.senders : [];
+
+      if (senders.length === 0) {
+        container.appendChild(makeEmptyState(t("noSendersTitle"), t("noSenders"), "⌂"));
+      }
+
+      senders.forEach((sender) => {
+        const card = document.createElement("article");
+        card.className = "device-card sender-card";
+
+        const openButton = document.createElement("button");
+        openButton.type = "button";
+        openButton.className = "device-card-main";
+        openButton.setAttribute("aria-label", `${sender.name || t("device")}: ${t("openDevice") || "open"}`);
+        const icon = document.createElement("span");
+        icon.className = "device-icon sender-icon";
+        icon.textContent = "⌂";
+        const name = document.createElement("span");
+        name.className = "device-name";
+        name.textContent = sender.name || t("device");
+        const id = document.createElement("span");
+        id.className = "device-id";
+        id.textContent = sender.id || "";
+        const count = document.createElement("span");
+        count.className = "device-meta";
+        const receiverCount = Array.isArray(sender.receivers) ? sender.receivers.length : 0;
+        count.textContent = `${receiverCount} ${t("appliancesCount")}`;
+        const arrow = document.createElement("span");
+        arrow.className = "device-arrow";
+        arrow.textContent = currentLang === "ar" ? "←" : "→";
+        openButton.append(icon, name, id, count, arrow);
+        openButton.addEventListener("click", () => openSenderReceivers(sender));
+
+        const footer = document.createElement("div");
+        footer.className = "device-card-footer";
+        const type = document.createElement("span");
+        type.textContent = t("device");
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-button";
+        remove.textContent = t("deleteDev");
+        remove.addEventListener("click", () => deleteSender(sender.id));
+        footer.append(type, remove);
+        card.append(openButton, footer);
+        container.appendChild(card);
+      });
+
+      container.appendChild(makeAddCard(t("addSenderCard"), () => startScanner("sender")));
+    }
+
+    async function openSenderReceivers(sender) {
+      await stopQrScanner();
+      activeSender = sender;
+      sendersSection.style.display = "none";
+      receiversSection.style.display = "flex";
+      document.getElementById("deviceHeader").textContent = sender.name || t("device");
+      renderReceivers();
+    }
+
+    async function deleteSender(senderId) {
+      if (!confirm(t("alertDelConf"))) return;
+      try {
+        const data = await postJson("delete-sender", { email: activeAccount.email, senderId });
+        activeAccount.senders = data.senders || [];
+        localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
+        renderSenders();
+      } catch (error) {
+        alert(error.message || t("networkError"));
+      }
+    }
+
+    function renderReceivers() {
+      if (!activeSender) return;
+      const container = document.getElementById("clientButtonsContainer");
+      container.replaceChildren();
+      const receivers = Array.isArray(activeSender.receivers) ? activeSender.receivers : [];
+
+      if (receivers.length === 0) {
+        container.appendChild(makeEmptyState(t("noReceiversTitle"), t("noReceivers"), "◉"));
+      }
+
+      receivers.forEach((receiver) => {
+        if (!(receiver.id in buttonStates)) buttonStates[receiver.id] = false;
+        const isOn = Boolean(buttonStates[receiver.id]);
+        const card = document.createElement("article");
+        card.className = "device-card appliance-card";
+        const top = document.createElement("div");
+        top.className = "appliance-card-top";
+        const icon = document.createElement("span");
+        icon.className = "device-icon appliance-icon";
+        icon.textContent = "◉";
+        const status = document.createElement("span");
+        status.className = `appliance-status ${isOn ? "is-on" : "is-off"}`;
+        status.textContent = isOn ? t("stateOn") : t("stateOff");
+        top.append(icon, status);
+
+        const name = document.createElement("h3");
+        name.className = "appliance-name";
+        name.textContent = receiver.name || t("device");
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.id = `btn_${receiver.id}`;
+        toggle.className = `appliance-toggle ${isOn ? "toggle-on" : "toggle-off"}`;
+        toggle.setAttribute("aria-pressed", String(isOn));
+        toggle.textContent = isOn ? t("stateOn") : t("stateOff");
+        toggle.addEventListener("click", () => toggleAppliance(receiver.id, receiver.pubTopic));
+
+        const footer = document.createElement("div");
+        footer.className = "appliance-card-footer";
+        const topicHint = document.createElement("span");
+        topicHint.textContent = t("liveControl");
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-button";
+        remove.textContent = t("deleteDev");
+        remove.addEventListener("click", () => deleteReceiver(receiver.id));
+
+        footer.append(topicHint, remove);
+        card.append(top, name, toggle, footer);
+        container.appendChild(card);
+      });
+
+      container.appendChild(makeAddCard(t("addReceiverCard"), () => startScanner("receiver")));
+    }
+
+    function updateApplianceButton(buttonId, isOn) {
+      const button = document.getElementById(`btn_${buttonId}`);
+      if (!button) return;
+      button.textContent = isOn ? t("stateOn") : t("stateOff");
+      button.classList.toggle("toggle-on", isOn);
+      button.classList.toggle("toggle-off", !isOn);
+      button.setAttribute("aria-pressed", String(isOn));
+      const status = button.closest(".appliance-card")?.querySelector(".appliance-status");
+      if (status) {
+        status.textContent = isOn ? t("stateOn") : t("stateOff");
+        status.classList.toggle("is-on", isOn);
+        status.classList.toggle("is-off", !isOn);
+      }
+    }
+
+    async function deleteReceiver(receiverId) {
+      if (!confirm(t("alertDelConf"))) return;
+      try {
+        const data = await postJson("delete-receiver", {
+          email: activeAccount.email,
+          senderId: activeSender.id,
+          receiverId
         });
+        activeSender.receivers = data.receivers || [];
+        const senderIndex = activeAccount.senders.findIndex((sender) => sender.id === activeSender.id);
+        if (senderIndex !== -1) activeAccount.senders[senderIndex].receivers = activeSender.receivers;
+        localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
 
-        function toggleView(viewId) {
-            document.getElementById("login-form").style.display = "none";
-            document.getElementById("register-form").style.display = "none";
-            document.getElementById(viewId).style.display = "block";
-            document.getElementById("loginMessage").style.display = "none";
-            document.getElementById("regMessage").style.display = "none";
+        if (client && client.isConnected()) {
+          const deleteMessage = new Paho.Message(JSON.stringify({ receiverId }));
+          deleteMessage.destinationName = `esp32/${activeSender.id}/setup/delete`;
+          client.send(deleteMessage);
         }
+        delete buttonStates[receiverId];
+        renderReceivers();
+      } catch (error) {
+        alert(error.message || t("networkError"));
+      }
+    }
 
-        async function register() {
-            const email = document.getElementById("regEmail").value.trim();
-            const username = document.getElementById("regUsername").value.trim();
-            const password = document.getElementById("regPassword").value;
-            const msgEl = document.getElementById("regMessage");
+    function updateMqttStatus(status) {
+      const element = document.getElementById("mqttStatus");
+      element.classList.remove("status-idle", "status-connecting", "status-connected", "status-error");
+      const className = status === "connected" ? "status-connected" :
+        status === "connecting" ? "status-connecting" :
+        status === "error" ? "status-error" : "status-idle";
+      element.classList.add(className);
+      element.dataset.status = status;
+      updateMqttStatusText();
+    }
 
-            if (!email || !username || !password) {
-                msgEl.innerText = "All fields required.";
-                msgEl.style.display = "block";
-                return;
-            }
+    function updateMqttStatusText() {
+      const status = document.getElementById("mqttStatus").dataset.status || "idle";
+      const text = status === "connected" ? t("mqttConnected") :
+        status === "connecting" ? t("mqttConnecting") :
+        status === "error" ? t("mqttError") : t("mqttDisconnected");
+      document.getElementById("mqttStatusText").textContent = text;
+    }
 
-            try {
-                const res = await fetch(`${API_URL}/register`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, username, password })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    alert("Account created! Please sign in.");
-                    toggleView("login-form");
-                } else {
-                    msgEl.innerText = data.message;
-                    msgEl.style.display = "block";
-                }
-            } catch (e) {
-                msgEl.innerText = "Error connecting to server.";
-                msgEl.style.display = "block";
-            }
+    function subscribeToReceiverTopics(mqttClient) {
+      if (!activeAccount || !Array.isArray(activeAccount.senders)) return;
+      activeAccount.senders.forEach((sender) => {
+        (sender.receivers || []).forEach((receiver) => {
+          if (receiver.subTopic) mqttClient.subscribe(receiver.subTopic);
+        });
+      });
+    }
+
+    function scheduleMqttReconnect() {
+      clearTimeout(mqttReconnectTimer);
+      if (!shouldReconnectMqtt || !activeAccount) return;
+      mqttReconnectTimer = setTimeout(() => initMqttConnection(), 5000);
+    }
+
+    function initMqttConnection() {
+      if (!activeAccount) return;
+      shouldReconnectMqtt = true;
+      if (client && client.isConnected()) return;
+      if (typeof Paho === "undefined" || !Paho.Client) {
+        updateMqttStatus("error");
+        return;
+      }
+
+      updateMqttStatus("connecting");
+      const uniqueClientId = `kad_web_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+      const mqttClient = new Paho.Client(broker, Number(port), "/mqtt", uniqueClientId);
+      client = mqttClient;
+
+      mqttClient.onMessageArrived = (message) => {
+        if (!activeAccount || !Array.isArray(activeAccount.senders)) return;
+        activeAccount.senders.forEach((sender) => {
+          const matched = (sender.receivers || []).find((receiver) => receiver.subTopic === message.destinationName);
+          if (matched) {
+            const state = message.payloadString === "1";
+            buttonStates[matched.id] = state;
+            updateApplianceButton(matched.id, state);
+          }
+        });
+      };
+
+      mqttClient.onConnectionLost = (response) => {
+        if (client !== mqttClient) return;
+        updateMqttStatus("error");
+        if (response && response.errorCode) console.warn("MQTT connection lost:", response.errorMessage);
+        scheduleMqttReconnect();
+      };
+
+      try {
+        mqttClient.connect({
+          useSSL: true,
+          cleanSession: true,
+          timeout: 10,
+          onSuccess: () => {
+            if (client !== mqttClient) return;
+            updateMqttStatus("connected");
+            clearTimeout(mqttReconnectTimer);
+            subscribeToReceiverTopics(mqttClient);
+          },
+          onFailure: (error) => {
+            if (client !== mqttClient) return;
+            console.warn("MQTT connection failed:", error && error.errorMessage);
+            updateMqttStatus("error");
+            scheduleMqttReconnect();
+          }
+        });
+      } catch (error) {
+        updateMqttStatus("error");
+        scheduleMqttReconnect();
+      }
+    }
+
+    function toggleAppliance(buttonId, pubTopic) {
+      if (!client || !client.isConnected()) {
+        updateMqttStatus("error");
+        alert(t("mqttOffline"));
+        return;
+      }
+      if (!pubTopic) return;
+      const nextState = buttonStates[buttonId] ? "0" : "1";
+      try {
+        const message = new Paho.Message(nextState);
+        message.destinationName = pubTopic;
+        client.send(message);
+        buttonStates[buttonId] = nextState === "1";
+        updateApplianceButton(buttonId, buttonStates[buttonId]);
+      } catch (error) {
+        updateMqttStatus("error");
+        alert(t("networkError"));
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById("settingsModal").style.display = "flex";
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settingsModal").style.display = "none";
+    }
+
+    async function logout() {
+      closeSettingsModal();
+      shouldReconnectMqtt = false;
+      clearTimeout(mqttReconnectTimer);
+      await stopQrScanner();
+      if (client) {
+        try { if (client.isConnected()) client.disconnect(); } catch (error) { /* already disconnected */ }
+      }
+      client = null;
+      activeAccount = null;
+      activeSender = null;
+      buttonStates = Object.create(null);
+      localStorage.removeItem("activeEspUser");
+      sendersSection.style.display = "none";
+      receiversSection.style.display = "none";
+      document.getElementById("settingsBtn").style.display = "none";
+      authContainer.style.display = "grid";
+      updateMqttStatus("idle");
+      toggleView("login-form");
+    }
+
+    async function startScanner(mode) {
+      if (html5QrCodeScanner) {
+        await stopQrScanner();
+        return;
+      }
+      if (typeof Html5Qrcode === "undefined") {
+        alert(t("cameraError"));
+        return;
+      }
+      currentScanMode = mode;
+      const readerId = mode === "sender" ? "senderQrReader" : "receiverQrReader";
+      const reader = document.getElementById(readerId);
+      reader.style.display = "block";
+      reader.replaceChildren();
+      try {
+        html5QrCodeScanner = new Html5Qrcode(readerId);
+        await html5QrCodeScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1.0 },
+          onQrScanned
+        );
+        reader.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (error) {
+        console.warn("QR scanner could not start:", error);
+        html5QrCodeScanner = null;
+        reader.style.display = "none";
+        alert(t("cameraError"));
+      }
+    }
+
+    async function stopQrScanner() {
+      const scanner = html5QrCodeScanner;
+      html5QrCodeScanner = null;
+      if (scanner) {
+        try { await scanner.stop(); } catch (error) { /* scanner may not have started */ }
+        try { await scanner.clear(); } catch (error) { /* ignore cleanup errors */ }
+      }
+      document.getElementById("senderQrReader").style.display = "none";
+      document.getElementById("receiverQrReader").style.display = "none";
+    }
+
+    function onQrScanned(decodedText) {
+      stopQrScanner();
+      try {
+        const qrData = JSON.parse(decodedText);
+        pendingQrData = qrData;
+        const isSenderQr = currentScanMode === "sender" && (qrData.id || qrData.senderId);
+        const isReceiverQr = currentScanMode === "receiver" && typeof qrData.mac === "string";
+        if (isSenderQr) {
+          showNameModal(t("nameSenderModalTitle"));
+        } else if (isReceiverQr) {
+          showNameModal(t("nameReceiverModalTitle"));
+        } else {
+          alert(t("invalidQr"));
         }
+      } catch (error) {
+        alert(t("invalidQr"));
+      }
+    }
 
-        async function login() {
-            const loginId = document.getElementById("loginId").value.trim();
-            const password = document.getElementById("loginPassword").value;
-            const msgEl = document.getElementById("loginMessage");
+    function showNameModal(titleText) {
+      document.getElementById("modalTitle").textContent = titleText;
+      document.getElementById("modalNameInput").value = "";
+      setMessage("nameMessage", "");
+      document.getElementById("nameModal").style.display = "flex";
+      setTimeout(() => document.getElementById("modalNameInput").focus(), 50);
+    }
 
-            if (!loginId || !password) {
-                msgEl.innerText = "All fields required.";
-                msgEl.style.display = "block";
-                return;
-            }
+    function closeNameModal() {
+      document.getElementById("nameModal").style.display = "none";
+      pendingQrData = null;
+    }
 
-            try {
-                const res = await fetch(`${API_URL}/login`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ loginId, password })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    activeAccount = data.user;
-                    localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
-                    msgEl.style.display = "none";
-                    openDashboard();
-                } else {
-                    msgEl.innerText = data.message;
-                    msgEl.style.display = "block";
-                }
-            } catch (e) {
-                msgEl.innerText = "Cannot connect to server!";
-                msgEl.style.display = "block";
-            }
+    async function submitNameModal() {
+      const chosenName = document.getElementById("modalNameInput").value.trim();
+      if (!chosenName) {
+        setMessage("nameMessage", currentLang === "ar" ? "يرجى إدخال اسم الجهاز." : "Enter a device name.");
+        return;
+      }
+      if (!pendingQrData || !activeAccount) return;
+
+      try {
+        if (currentScanMode === "sender") {
+          const senderId = pendingQrData.id || pendingQrData.senderId;
+          const data = await postJson("add-sender", {
+            email: activeAccount.email,
+            senderId,
+            name: chosenName
+          });
+          activeAccount.senders = data.senders || [];
+          localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
+          closeNameModal();
+          renderSenders();
+        } else if (currentScanMode === "receiver" && activeSender) {
+          const data = await postJson("add-receiver", {
+            email: activeAccount.email,
+            senderId: activeSender.id,
+            mac: pendingQrData.mac,
+            name: chosenName
+          });
+          const newReceiver = data.receiver;
+          activeSender.receivers = data.receivers || [];
+          const senderIndex = activeAccount.senders.findIndex((sender) => sender.id === activeSender.id);
+          if (senderIndex !== -1) activeAccount.senders[senderIndex].receivers = activeSender.receivers;
+          localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
+
+          if (client && client.isConnected()) {
+            client.subscribe(newReceiver.subTopic);
+            const configMessage = new Paho.Message(JSON.stringify({
+              name: newReceiver.name,
+              pubTopic: newReceiver.pubTopic,
+              subTopic: newReceiver.subTopic,
+              mac: newReceiver.mac
+            }));
+            configMessage.destinationName = `esp32/${activeSender.id}/setup/config`;
+            client.send(configMessage);
+          }
+          closeNameModal();
+          renderReceivers();
         }
+      } catch (error) {
+        setMessage("nameMessage", error.message || t("networkError"));
+      }
+    }
 
-        function openDashboard() {
-            authContainer.style.display = "none";
-            receiversSection.style.display = "none";
-            sendersSection.style.display = "flex";
-            settingsBtn.style.display = "block";
-            renderSenders();
-            initMqttConnection();
-        }
+    // Close a modal when the dimmed backdrop itself is clicked.
+    document.querySelectorAll(".modal-overlay").forEach((overlay) => {
+      overlay.addEventListener("click", (event) => {
+        if (event.target !== overlay) return;
+        if (overlay.id === "settingsModal") closeSettingsModal();
+        if (overlay.id === "nameModal") closeNameModal();
+      });
+    });
 
-        function showSendersSection() {
-            stopQrScanner();
-            receiversSection.style.display = "none";
-            sendersSection.style.display = "flex";
-            activeSender = null;
-            renderSenders();
-        }
-
-        function renderSenders() {
-            const container = document.getElementById("sendersContainer");
-            container.innerHTML = "";
-
-            // Render active Senders
-            if (activeAccount.senders && activeAccount.senders.length > 0) {
-                activeAccount.senders.forEach((sender) => {
-                    const card = document.createElement("div");
-                    card.className = "sender-square";
-                    card.innerHTML = `
-                        <div class="sender-title">${sender.name}</div>
-                        <div class="sender-id">${sender.id}</div>
-                        <button class="delete-device-btn" onclick="event.stopPropagation(); deleteSender('${sender.id}')">${translations[currentLang].deleteDev}</button>
-                    `;
-                    card.onclick = () => openSenderReceivers(sender);
-                    container.appendChild(card);
-                });
-            }
-
-            // Render "+" Add Sender Square Card
-            const addCard = document.createElement("div");
-            addCard.className = "sender-square add-square-card";
-            addCard.innerHTML = `
-                <div class="add-plus-symbol">+</div>
-                <div class="add-card-text">${translations[currentLang].addSenderCard}</div>
-            `;
-            addCard.onclick = () => startScanner('sender');
-            container.appendChild(addCard);
-        }
-
-        function openSenderReceivers(sender) {
-            stopQrScanner();
-            activeSender = sender;
-            sendersSection.style.display = "none";
-            receiversSection.style.display = "flex";
-            document.getElementById("deviceHeader").innerText = sender.name;
-            renderReceivers();
-        }
-
-        async function deleteSender(senderId) {
-            if (!confirm(translations[currentLang].alertDelConf)) return;
-            try {
-                const res = await fetch(`${API_URL}/delete-sender`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: activeAccount.email, senderId })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    activeAccount.senders = data.senders;
-                    localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
-                    renderSenders();
-                }
-            } catch (e) {}
-        }
-
-        function renderReceivers() {
-            const container = document.getElementById("clientButtonsContainer");
-            container.innerHTML = "";
-
-            if (activeSender && activeSender.receivers && activeSender.receivers.length > 0) {
-                activeSender.receivers.forEach((rcv) => {
-                    if (!(rcv.id in buttonStates)) buttonStates[rcv.id] = false;
-                    const stateText = buttonStates[rcv.id] ? translations[currentLang].stateOn : translations[currentLang].stateOff;
-
-                    const card = document.createElement("div");
-                    card.className = "device-card";
-                    card.innerHTML = `
-                        <h3>${rcv.name}</h3>
-                        <button id="btn_${rcv.id}" class="authBtn appliance-btn" 
-                                oncontextmenu="return false;"
-                                onmousedown="startHold('${rcv.id}', event)" onmouseup="endHold('${rcv.id}', '${rcv.pubTopic}', event)" 
-                                onmouseleave="cancelHold()" ontouchstart="startHold('${rcv.id}', event)" 
-                                ontouchend="endHold('${rcv.id}', '${rcv.pubTopic}', event)" ontouchcancel="cancelHold()">
-                                ${stateText}</button>
-                        <button id="delBtn_${rcv.id}" class="delete-device-btn" style="display: none;" 
-                                onclick="deleteReceiver('${rcv.id}')">${translations[currentLang].deleteDev}</button>
-                    `;
-                    container.appendChild(card);
-                });
-            }
-
-            // Render "+" Add Receiver Square Card
-            const addCard = document.createElement("div");
-            addCard.className = "sender-square add-square-card";
-            addCard.innerHTML = `
-                <div class="add-plus-symbol">+</div>
-                <div class="add-card-text">${translations[currentLang].addReceiverCard}</div>
-            `;
-            addCard.onclick = () => startScanner('receiver');
-            container.appendChild(addCard);
-        }
-
-        function startHold(buttonId, e) {
-            if (e && e.type === 'touchstart') ignoreMouse = true;
-            if (e && e.type === 'mousedown' && ignoreMouse) return;
-            isHoldTriggered = false;
-            holdTimer = setTimeout(() => {
-                isHoldTriggered = true;
-                const delBtn = document.getElementById(`delBtn_${buttonId}`);
-                if (delBtn) delBtn.style.display = (delBtn.style.display === "none") ? "block" : "none";
-            }, 1000);
-        }
-
-        function endHold(buttonId, pubTopic, e) {
-            if (e && e.type === 'touchend' && e.cancelable) e.preventDefault(); 
-            if (e && e.type === 'mouseup' && ignoreMouse) { ignoreMouse = false; return; }
-            clearTimeout(holdTimer);
-            if (!isHoldTriggered) toggleAppliance(buttonId, pubTopic);
-        }
-        function cancelHold() { clearTimeout(holdTimer); }
-
-        async function deleteReceiver(receiverId) {
-            if (!confirm(translations[currentLang].alertDelConf)) return;
-            try {
-                const res = await fetch(`${API_URL}/delete-receiver`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: activeAccount.email, senderId: activeSender.id, receiverId })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    activeSender.receivers = data.receivers;
-                    const senderIdx = activeAccount.senders.findIndex(s => s.id === activeSender.id);
-                    if (senderIdx !== -1) activeAccount.senders[senderIdx].receivers = data.receivers;
-                    localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
-
-                    if (client && client.isConnected()) {
-                        let delMsg = new Paho.Message(JSON.stringify({ receiverId }));
-                        delMsg.destinationName = `esp32/${activeSender.id}/setup/delete`;
-                        client.send(delMsg);
-                    }
-
-                    renderReceivers();
-                }
-            } catch (e) {}
-        }
-
-        function initMqttConnection() {
-            const uniqueClientId = "web_client_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-            client = new Paho.Client(broker, Number(port), "/mqtt", uniqueClientId);
-            
-            client.onMessageArrived = (msg) => {
-                if (activeAccount && activeAccount.senders) {
-                    activeAccount.senders.forEach(s => {
-                        if (s.receivers) {
-                            const matchedRcv = s.receivers.find(r => r.subTopic === msg.destinationName);
-                            if (matchedRcv) {
-                                const state = (msg.payloadString === "1");
-                                buttonStates[matchedRcv.id] = state;
-                                const btnEl = document.getElementById(`btn_${matchedRcv.id}`);
-                                if (btnEl) btnEl.innerText = state ? translations[currentLang].stateOn : translations[currentLang].stateOff;
-                            }
-                        }
-                    });
-                }
-            };
-
-            client.connect({
-                useSSL: true, cleanSession: true, timeout: 10,
-                onSuccess: () => {
-                    if (activeAccount && activeAccount.senders) {
-                        activeAccount.senders.forEach(s => {
-                            if (s.receivers) {
-                                s.receivers.forEach(r => {
-                                    if (r.subTopic) client.subscribe(r.subTopic);
-                                });
-                            }
-                        });
-                    }
-                }
-            });
-        }
-
-        function toggleAppliance(buttonId, pubTopic) {
-            if (!client || !client.isConnected()) return;
-            let nextState = buttonStates[buttonId] ? "0" : "1";
-            let message = new Paho.Message(nextState);
-            message.destinationName = pubTopic;
-            client.send(message);
-            buttonStates[buttonId] = (nextState === "1");
-            const btnEl = document.getElementById(`btn_${buttonId}`);
-            if (btnEl) btnEl.innerText = buttonStates[buttonId] ? translations[currentLang].stateOn : translations[currentLang].stateOff;
-        }
-
-        function logout() {
-            closeSettingsModal();
-            localStorage.removeItem("activeEspUser");
-            if (client && client.isConnected()) client.disconnect();
-            activeAccount = null;
-            activeSender = null;
-            sendersSection.style.display = "none";
-            receiversSection.style.display = "none";
-            settingsBtn.style.display = "none";
-            authContainer.style.display = "flex";
-            toggleView("login-form");
-        }
-
-        function startScanner(mode) {
-            currentScanMode = mode;
-            const readerDivId = mode === 'sender' ? "senderQrReader" : "receiverQrReader";
-            const qrDiv = document.getElementById(readerDivId);
-
-            if (qrDiv.style.display === "none") {
-                qrDiv.style.display = "block";
-                html5QrCodeScanner = new Html5Qrcode(readerDivId);
-                html5QrCodeScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, onQrScanned)
-                    .catch(() => alert("Camera access error"));
-            } else {
-                stopQrScanner();
-            }
-        }
-
-        function stopQrScanner() {
-            if (html5QrCodeScanner) {
-                html5QrCodeScanner.stop().then(() => {
-                    document.getElementById("senderQrReader").style.display = "none";
-                    document.getElementById("receiverQrReader").style.display = "none";
-                    html5QrCodeScanner = null;
-                }).catch(() => {});
-            }
-        }
-
-        function onQrScanned(decodedText) {
-            stopQrScanner();
-            try {
-                const qrData = JSON.parse(decodedText);
-                pendingQrData = qrData;
-                
-                if (currentScanMode === 'sender' && (qrData.id || qrData.senderId)) {
-                    showNameModal(translations[currentLang].nameSenderModalTitle);
-                } else if (currentScanMode === 'receiver' && qrData.mac) {
-                    showNameModal(translations[currentLang].nameReceiverModalTitle);
-                } else {
-                    alert(translations[currentLang].invalidQr);
-                }
-            } catch (e) {
-                alert(translations[currentLang].invalidQr);
-            }
-        }
-
-        function showNameModal(titleText) {
-            document.getElementById("modalTitle").innerText = titleText;
-            document.getElementById("modalNameInput").value = "";
-            document.getElementById("nameModal").style.display = "flex";
-        }
-
-        function closeNameModal() {
-            document.getElementById("nameModal").style.display = "none";
-            pendingQrData = null;
-        }
-
-        async function submitNameModal() {
-            const chosenName = document.getElementById("modalNameInput").value.trim();
-            if (!chosenName) return;
-
-            if (currentScanMode === 'sender') {
-                const senderId = pendingQrData.id || pendingQrData.senderId;
-                try {
-                    const res = await fetch(`${API_URL}/add-sender`, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            email: activeAccount.email,
-                            senderId: senderId,
-                            name: chosenName
-                        })
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                        activeAccount.senders = data.senders;
-                        localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
-                        closeNameModal();
-                        renderSenders();
-                    }
-                } catch(e) {}
-            } 
-            else if (currentScanMode === 'receiver') {
-                try {
-                    const res = await fetch(`${API_URL}/add-receiver`, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            email: activeAccount.email,
-                            senderId: activeSender.id,
-                            mac: pendingQrData.mac,
-                            name: chosenName
-                        })
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                        const newRcv = data.receiver;
-                        activeSender.receivers = data.receivers;
-                        
-                        const senderIdx = activeAccount.senders.findIndex(s => s.id === activeSender.id);
-                        if (senderIdx !== -1) activeAccount.senders[senderIdx].receivers = data.receivers;
-                        localStorage.setItem("activeEspUser", JSON.stringify(activeAccount));
-
-                        if (client && client.isConnected()) {
-                            client.subscribe(newRcv.subTopic);
-                            
-                            let configMsg = new Paho.Message(JSON.stringify({
-                                name: newRcv.name,
-                                pubTopic: newRcv.pubTopic,
-                                subTopic: newRcv.subTopic,
-                                mac: newRcv.mac
-                            }));
-                            configMsg.destinationName = `esp32/${activeSender.id}/setup/config`;
-                            client.send(configMsg);
-                        }
-
-                        closeNameModal();
-                        renderReceivers();
-                    }
-                } catch(e) {}
-            }
-        }
-    </script>
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeSettingsModal();
+        if (document.getElementById("nameModal").style.display === "flex") closeNameModal();
+        if (html5QrCodeScanner) stopQrScanner();
+      }
+    });
+  </script>
 </body>
 </html>
